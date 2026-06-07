@@ -1,19 +1,19 @@
-# Quaternion MaxVol Submatrix Selection
+# QMVSS: Quaternion Maximum-Volume Submatrix Selection with Applications to Multichannel Imaging and Visual Data
 
 This repository contains the code and experimental notebooks for the paper
-**"Maximal-Volume Submatrices: From Real/Complex Matrices to Quaternions"**.
-
-The project studies MaxVol-based low-rank approximation methods for quaternion
-matrices. This repository contains all the experiments used and described in the paper:
+**"Quaternion Maximum-Volume Submatrix Selection with Applications to Multichannel Imaging and Visual Data"**.
 
 ```bibtex
 @misc{quaternion_maxvol_submatrix_selection,
-  title = {Maximal-Volume Submatrices: From Real/Complex Matrices to Quaternions},
+  title = {Quaternion Maximum-Volume Submatrix Selection with
+Applications to Multichannel Imaging and Visual Data},
   author = {Kliushev, Vsevolod and Pan, Junjun and Leplat, Valentin},
   year = {2026},
 }
 ```
 
+The project studies MaxVol-based low-rank approximation methods for quaternion
+matrices.
 The main application considered here is quaternion CUR reconstruction
 of RGB images, where each pixel is represented as a pure quaternion
 
