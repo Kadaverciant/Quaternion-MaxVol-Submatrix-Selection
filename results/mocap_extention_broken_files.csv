@@ -1,0 +1,12 @@
+Record,Path,Algorithm,tau,Trial,Deadline (s)
+14_12.bvh,datasets\cmu_mocap_bvh\14_12.bvh,RectMaxVol,1.05,,10.0
+14_19.bvh,datasets\cmu_mocap_bvh\14_19.bvh,RectMaxVol,1.05,,10.0
+16_01.bvh,datasets\cmu_mocap_bvh\16_01.bvh,RectMaxVol,1.05,,10.0
+22_18.bvh,datasets\cmu_mocap_bvh\22_18.bvh,RectMaxVol,1.05,,10.0
+26_01.bvh,datasets\cmu_mocap_bvh\26_01.bvh,RectMaxVol,1.05,,10.0
+26_07.bvh,datasets\cmu_mocap_bvh\26_07.bvh,RectMaxVol,1.05,,10.0
+40_08.bvh,datasets\cmu_mocap_bvh\40_08.bvh,RectMaxVol,1.05,,10.0
+54_04.bvh,datasets\cmu_mocap_bvh\54_04.bvh,RectMaxVol,1.05,,10.0
+55_20.bvh,datasets\cmu_mocap_bvh\55_20.bvh,RectMaxVol,1.05,,10.0
+62_12.bvh,datasets\cmu_mocap_bvh\62_12.bvh,RectMaxVol,1.05,,10.0
+69_11.bvh,datasets\cmu_mocap_bvh\69_11.bvh,RectMaxVol,1.05,,10.0
