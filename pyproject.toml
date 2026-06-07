@@ -1,0 +1,22 @@
+[project]
+name = "quaternion-maxvol-submatrix-selection"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "ipykernel>=7.2.0",
+    "ipython>=9.14.1",
+    "jupyter>=1.1.1",
+    "kagglehub>=1.0.1",
+    "matplotlib>=3.10.9",
+    "notebook>=7.5.7",
+    "numpy>=2.4.6",
+    "numpy-quaternion>=2024.0.13",
+    "pandas>=3.0.3",
+    "pillow>=12.2.0",
+    "quatica>=1.0.1",
+    "scikit-learn>=1.9.0",
+    "scipy>=1.17.1",
+    "seaborn>=0.13.2",
+    "threadpoolctl>=3.6.0",
+    "tqdm>=4.68.1",
+]
