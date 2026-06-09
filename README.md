@@ -4,11 +4,14 @@ This repository contains the code and experimental notebooks for the paper
 **"Quaternion Maximum-Volume Submatrix Selection with Applications to Multichannel Imaging and Visual Data"**.
 
 ```bibtex
-@misc{quaternion_maxvol_submatrix_selection,
-  title = {Quaternion Maximum-Volume Submatrix Selection with
-Applications to Multichannel Imaging and Visual Data},
-  author = {Kliushev, Vsevolod and Pan, Junjun and Leplat, Valentin},
-  year = {2026},
+@misc{kliushev2026quaternionmaximumvolumesubmatrixselection,
+      title={Quaternion Maximum-Volume Submatrix Selection with Applications to Multichannel Imaging and Visual Data}, 
+      author={Vsevolod Kliushev and Junjun Pan and Valentin Leplat},
+      year={2026},
+      eprint={2606.08175},
+      archivePrefix={arXiv},
+      primaryClass={math.NA},
+      url={https://arxiv.org/abs/2606.08175}, 
 }
 ```
 
