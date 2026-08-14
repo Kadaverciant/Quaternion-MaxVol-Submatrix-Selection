@@ -85,26 +85,31 @@ uv sync
 ```text
 .
 ├── max_vol_v2/
-│   ├── quat/                         # Quaternion MaxVol-based algorithms
-│   │   ├── maxvol.py                 # Greedy MaxVol over H
-│   │   ├── rect_maxvol.py            # RectMaxVol over H
-│   │   ├── gmva.py                   # Quaternion GMVA
-│   │   ├── block_deim.py             # Adaptive quaternion Block DEIM
-│   │   └── utils.py                  # Phi embedding, QR pivots, pseudoinverse helpers
-│   └── linear/                       # Real-valued reference implementations
+│   ├── quat/                           # Quaternion MaxVol-based algorithms
+│   │   ├── maxvol.py                   # Greedy MaxVol over H
+│   │   ├── rect_maxvol.py              # RectMaxVol over H
+│   │   ├── gmva.py                     # Quaternion GMVA
+│   │   ├── block_deim.py               # Adaptive quaternion Block DEIM
+│   │   └── utils.py                    # Phi embedding, QR pivots, pseudoinverse helpers
+│   └── linear/                         # Real-valued reference implementations
 │       ├── maxvol.py
 │       ├── rect_maxvol.py
 │       ├── gmva.py
 │       ├── block_deim.py
 │       └── utils.py
 │
+├── max_vol_v3/
+│   ├── qcur_competitors_quatica.py     # QMCUR-based algorithms for comparison
+│   └── quaternion_maxvol_benchmark.py  # cleaner code version of Greedy MaxVol over H
+│
 ├── rgb_experiments.ipynb             # Main RGB image reconstruction experiments
 ├── rect_maxvol_applications.ipynb    # RectMaxVol preconditioning and MoCap experiments
 ├── cur_pictures_forest.ipynb         # CUR reconstruction demo for the forest image
 ├── cur_pictures_cat.ipynb            # CUR reconstruction demo for the cat image
+├── video_coreset_experiments.ipynb   # CUR reconstruction demo for the kittens dance video
 │
 ├── datasets/                         # Local datasets used by notebooks
-├── high_resolution_imgs/             # High-resolution input images
+├── high_resolution_imgs/             # High-resolution input images or videos
 ├── figs/                             # Generated figures
 ├── results/                          # Generated numeric results and reconstruction arrays
 │
@@ -163,5 +168,6 @@ The experiments use:
 
 - [JPEG Happywhale 256x256 RGB images](https://www.kaggle.com/datasets/rdizzl3/jpeg-happywhale-256x256) for image reconstruction experiments;
 - a high-resolution images stored in `high_resolution_imgs/`;
+- [Cute-Three-Kittens-Dancing video](https://media.greenscreenmemes.com/2026/07/Cute-Three-Kittens-Dancing-Green-Screen.mp4) stored in `high_resolution_imgs/`;
 - [CMU Motion Capture Database BVH files](https://github.com/una-dinosauria/cmu-mocap) for the MoCap experiments.
 

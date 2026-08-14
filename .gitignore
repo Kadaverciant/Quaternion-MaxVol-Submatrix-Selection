@@ -1,5 +1,6 @@
 /datasets
 /artifacts
+results/*/latex_animate
 .idea
 .venv
 *.npz

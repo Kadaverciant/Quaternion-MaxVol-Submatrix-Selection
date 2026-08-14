@@ -1,0 +1,13 @@
+comparison,base_k,frames,pixel_trajectories,storage_quaternion_entries,rank_cap
+square,10,10,10,5187630,10
+rectangular target,10,176,10,91243690,10
+square,30,30,30,15563490,30
+rectangular target,30,176,30,91254270,30
+square,50,50,50,25940150,50
+rectangular target,50,176,50,91264850,50
+square,70,70,70,36317610,70
+rectangular target,70,176,70,91275430,70
+square,90,90,90,46695870,90
+rectangular target,90,176,90,91286010,90
+square,110,110,110,57074930,110
+rectangular target,110,176,110,91296590,110
