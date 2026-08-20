@@ -136,6 +136,9 @@ This package contains the quaternion-native algorithms used in the paper:
 This package contains real-valued analogues used as implementation references
 and sanity checks.
 
+### `max_vol_v3`
+This package containts QMCUR-based algorithms for comparison and cleaner code version of Greedy MaxVol algorithm
+
 ### `rgb_experiments.ipynb`
 
 Main notebook for RGB image reconstruction. It evaluates:
@@ -157,6 +160,15 @@ Notebook for the additional RectMaxVol applications:
 - RectMaxVol row selection on CMU MoCap BVH trajectories;
 - equal-size baselines: random rows, norm rows, KMeans centers, and leverage
   scores.
+
+### `video_coreset_experiments.ipynb`
+
+Notebook for video coreset selection experiment on Cute-Three-Kittens-Dancing video:
+
+- Greedy MaxVol and RectMaxVol application for video coreset selection
+- Comparison with QMCUR-based algorithms
+
+Numeric outputs are written to `results/video_coreset_kittens_high_resolution/`; figures are written to `figs/video_coreset_kittens_high_resolution/`.
 
 ### `cur_pictures_forest.ipynb` and `cur_pictures_cat.ipynb`
 
