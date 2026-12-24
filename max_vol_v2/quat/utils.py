@@ -52,9 +52,10 @@ def quat_phi_square(Q: np.ndarray) -> np.ndarray:
     return np.vstack([top, bot])
 
 
-def quat_inv_via_phi(B: np.ndarray, rcond: float = 1e-12) -> np.ndarray:
+def quat_inv_via_phi(B: np.ndarray, rcond: float = 1e-12, *, allow_pinv: bool = True) -> np.ndarray:
     """
-    True inverse of a square quaternion matrix B (k, k) using Φ-embedding.
+    Invert B using its complex embedding. Set allow_pinv=False to propagate
+    a failed inversion instead of falling back to the pseudoinverse.
     """
     if B.shape[0] != B.shape[1]:
         raise ValueError("quat_inv_via_phi expects a square matrix")
@@ -64,6 +65,8 @@ def quat_inv_via_phi(B: np.ndarray, rcond: float = 1e-12) -> np.ndarray:
     try:
         PhiBinv = inv(PhiB)
     except np.linalg.LinAlgError:
+        if not allow_pinv:
+            raise
         PhiBinv = pinv(PhiB)
 
     k = B.shape[0]

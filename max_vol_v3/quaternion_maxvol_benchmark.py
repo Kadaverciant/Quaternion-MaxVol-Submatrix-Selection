@@ -12,9 +12,8 @@ Main design choices
 * Rank-one inverse updates are checked periodically.  The inverse is recomputed
   when its residual becomes too large.
 * A hard swap limit and cycle guard prevent unbounded inner loops.
-* Quaternion QR with column pivoting is used for initialization.  Row pivots are
-  obtained from the quaternion adjoint A^H (in the colab file of demonstration, we let 
-  the choice of row pivots to be computed using A.T instead of A^H, see the comments in the code).
+* If the initial core is numerically singular, retry once with column pivots
+  of A and row pivots from the adjoint of the selected columns.
 
 The module relies on NumPy, numpy-quaternion, and QuatIca.
 """
@@ -100,6 +99,25 @@ def _phi(Q: np.ndarray) -> np.ndarray:
     )
 
 
+class _SingularCoreError(np.linalg.LinAlgError):
+    """Distinguish a failed singular-value test from a failed factorization."""
+
+    def __init__(self, ratio: float, cutoff: float):
+        self.ratio = ratio
+        super().__init__(
+            f"Numerically singular quaternion core: sigma_min/sigma_max={ratio:.3e}, "
+            f"required ratio > {cutoff:.3e}."
+        )
+
+
+def _singular_cutoff(k: int, singular_rtol: float | None) -> float:
+    if singular_rtol is None:
+        return float(2 * k * np.finfo(float).eps)
+    if not np.isfinite(singular_rtol) or singular_rtol < 0:
+        raise ValueError("singular_rtol must be finite and nonnegative.")
+    return float(singular_rtol)
+
+
 def quaternion_inverse_phi(
     B: np.ndarray,
     *,
@@ -129,24 +147,19 @@ def quaternion_inverse_phi(
     if B.shape[0] != B.shape[1]:
         raise ValueError("quaternion_inverse_phi requires a square matrix.")
 
+    cutoff = _singular_cutoff(B.shape[0], singular_rtol)
     PhiB = _phi(B)
+    if not np.isfinite(PhiB).all():
+        raise _SingularCoreError(np.nan, cutoff)
     singular_values = np.linalg.svd(PhiB, compute_uv=False)
-    if singular_values.size == 0 or singular_values[0] == 0.0:
-        raise np.linalg.LinAlgError("The quaternion core is singular.")
-
-    if singular_rtol is None:
-        singular_rtol = (
-            np.finfo(float).eps * max(PhiB.shape)
-        )
-    if singular_rtol < 0.0:
-        raise ValueError("singular_rtol must be nonnegative.")
+    if not np.isfinite(singular_values).all():
+        raise _SingularCoreError(np.nan, cutoff)
+    if singular_values[0] == 0.0:
+        raise _SingularCoreError(0.0, cutoff)
 
     relative_smallest = float(singular_values[-1] / singular_values[0])
-    if not np.isfinite(relative_smallest) or relative_smallest <= singular_rtol:
-        raise np.linalg.LinAlgError(
-            "The selected quaternion core is numerically singular: "
-            f"sigma_min/sigma_max={relative_smallest:.3e}."
-        )
+    if not np.isfinite(relative_smallest) or relative_smallest <= cutoff:
+        raise _SingularCoreError(relative_smallest, cutoff)
 
     PhiB_inv = np.linalg.inv(PhiB)
     k = B.shape[0]
@@ -316,6 +329,13 @@ def quaternion_qr_pivot(
     return Q, R, pivots
 
 
+def _qr_indices(A: np.ndarray, k: int) -> list[int]:
+    _, _, pivots = quaternion_qr_pivot(A, rank=k, compute_q=False)
+    if len(pivots) < k:
+        raise np.linalg.LinAlgError(f"Quaternion QR returned fewer than k={k} pivots")
+    return pivots[:k].astype(int).tolist()
+
+
 def _initialize_indices(
     A: np.ndarray,
     k: int,
@@ -336,20 +356,9 @@ def _initialize_indices(
     if strategy != "qr":
         raise ValueError("init_strategy must be 'qr' or 'norm'.")
 
-    _, _, column_pivots = quaternion_qr_pivot(
-        A,
-        rank=k,
-        compute_q=False,
-    )
-    _, _, row_pivots = quaternion_qr_pivot(
-        quat_hermitian(A),
-        rank=k,
-        compute_q=False,
-    )
-    return (
-        row_pivots[:k].astype(int).tolist(),
-        column_pivots[:k].astype(int).tolist(),
-    )
+    J = _qr_indices(A, k)
+    I = _qr_indices(quat_hermitian(A), k)
+    return I, J
 
 
 def _best_candidate(
@@ -457,7 +466,9 @@ def maxvol_greedy(
     max_total_swaps
         Hard cap on accepted swaps.  The default is ``10*(m+n)``.
     init_strategy
-        ``"qr"`` or ``"norm"``.
+        ``"qr"`` or ``"norm"``. If the initial core fails the singularity test,
+        retry with pivoted QR of A followed by pivoted QR of A[:, J]^H.
+        A second failure raises LinAlgError at the requested k.
     use_rank1_updates
         Use quaternion Sherman--Morrison updates.  If false, recompute the core
         inverse after every swap.
@@ -467,7 +478,7 @@ def maxvol_greedy(
     check_inverse_every
         Number of accepted swaps between inverse-residual checks.
     singular_rtol
-        Relative singularity threshold applied to ``Phi(B)``.
+        Relative singularity threshold applied to ``Phi(B)``, default 2*k*eps.
     track_history
         Store index sets and diagnostics after accepted swaps.
     """
@@ -489,12 +500,37 @@ def maxvol_greedy(
         raise ValueError("max_total_swaps must be positive.")
 
     start_time = time.perf_counter()
+    cutoff = _singular_cutoff(k, singular_rtol)
     I, J = _initialize_indices(A, k, init_strategy)
     B = A[np.ix_(I, J)].copy()
-    B_inv, condition = quaternion_inverse_phi(
-        B,
-        singular_rtol=singular_rtol,
-    )
+    try:
+        B_inv, condition = quaternion_inverse_phi(B, singular_rtol=cutoff)
+    except _SingularCoreError as first:
+        # The independent QR already found the column pivots of A.
+        if init_strategy != "qr":
+            J = _qr_indices(A, k)
+        C = A[:, J]
+        I = _qr_indices(quat_hermitian(C), k)
+        B = C[I, :]
+        try:
+            B_inv, condition = quaternion_inverse_phi(B, singular_rtol=cutoff)
+        except _SingularCoreError as retry:
+            raise np.linalg.LinAlgError(
+                f"Numerically singular initial core at k={k} after sequential QR "
+                f"(first ratio={first.ratio:.3e}, retry ratio={retry.ratio:.3e}, "
+                f"required ratio > {cutoff:.3e})"
+            ) from retry
+        first_ratio = first.ratio
+        reselected = True
+    else:
+        first_ratio = 1.0 / condition
+        reselected = False
+    initialization = {
+        "first_ratio": first_ratio,
+        "accepted_ratio": 1.0 / condition,
+        "cutoff": cutoff,
+        "reselected": reselected,
+    }
 
     row_swaps = 0
     column_swaps = 0
@@ -676,6 +712,7 @@ def maxvol_greedy(
     )
 
     info = {
+        "initialization": initialization,
         "status": status,
         "row_swaps": row_swaps,
         "column_swaps": column_swaps,

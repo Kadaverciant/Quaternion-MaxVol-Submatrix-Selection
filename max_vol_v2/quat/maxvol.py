@@ -2,8 +2,54 @@ import time
 import numpy as np
 from quaternion import quaternion
 from quatica.utils import quat_matmat, quat_frobenius_norm
-from .utils import quat_safe_pinv, quat_inv_via_phi, Profiler, qr_qua_pivot
+from .utils import quat_safe_pinv, quat_inv_via_phi, quat_phi_square, Profiler, qr_qua_pivot
 from typing import Optional, Tuple, List, Dict, Union, Any, Literal
+
+
+def _core_singular_ratio(core: np.ndarray) -> float:
+    """Return sigma_min / sigma_max of Phi(core), treating a zero core as singular."""
+    embedded = quat_phi_square(core)
+    if not np.isfinite(embedded).all():
+        return np.nan
+    s = np.linalg.svd(embedded, compute_uv=False)
+    if not np.isfinite(s).all():
+        return np.nan
+    return float(s[-1] / s[0]) if s[0] > 0 else 0.0
+
+
+def _qr_indices(matrix: np.ndarray, k: int) -> List[int]:
+    _, _, pivots = qr_qua_pivot(matrix, rank=k, compute_q=False)
+    if len(pivots) < k:
+        raise np.linalg.LinAlgError(f"Quaternion QR returned fewer than k={k} pivots")
+    return list(map(int, pivots[:k]))
+
+
+def _check_initial_core(matrix, k, rows, columns, init_strategy):
+    """Check the proposed intersection, retrying once with rows chosen on A[:, J]."""
+    cutoff = float(2 * k * np.finfo(float).eps)
+    core = matrix[np.ix_(rows, columns)]
+    first_ratio = ratio = _core_singular_ratio(core)
+    reselected = not np.isfinite(ratio) or ratio <= cutoff
+    if reselected:
+        # QR initialization already computed the column pivots of A.
+        if init_strategy != "qr":
+            columns = _qr_indices(matrix, k)
+        C = matrix[:, columns]
+        rows = _qr_indices(C.conj().T, k)
+        core = C[rows, :]
+        ratio = _core_singular_ratio(core)
+        if not np.isfinite(ratio) or ratio <= cutoff:
+            raise np.linalg.LinAlgError(
+                f"Numerically singular initial core at k={k} after sequential QR "
+                f"(first ratio={first_ratio:.3e}, retry ratio={ratio:.3e}, "
+                f"required ratio > {cutoff:.3e})"
+            )
+    return rows, columns, core, {
+        "first_ratio": first_ratio,
+        "accepted_ratio": ratio,
+        "cutoff": cutoff,
+        "reselected": reselected,
+    }
 
 
 def _row_update_quat(
@@ -150,6 +196,11 @@ def maxvol_greedy(
     """
     Two-sided MaxVol for quaternion matrices: select k*k submatrix with large volume.
 
+    Before the first inverse, require sigma_min(Phi(B)) / sigma_max(Phi(B))
+    to be finite and greater than 2*k*machine epsilon. On failure, select
+    columns J by pivoted quaternion QR of A and rows I by pivoted quaternion
+    QR of A[:, J]^*. Raise LinAlgError if the new core also fails at this k.
+
     Parameters:
         matrix: input matrix A (m, n)
         k: target core size (k <= min(m, n))
@@ -167,11 +218,14 @@ def maxvol_greedy(
         - selected row indices (I)
         - selected column indices (J)
         - final core B=A[I, J]
-        - dict with info with keys {"row_swaps","col_swaps","iterations","sweeps","elapsed_time","history"}
+        - info contains swap counts, sweeps, elapsed time, history and
+          initialization (first_ratio, accepted_ratio, cutoff, reselected).
     """
     m, n = matrix.shape
     if k <= 0 or k > min(m, n):
         raise ValueError(f"k must be in 1..{min(m, n)}")
+    if init_strategy not in ("norm", "qr"):
+        raise ValueError("init_strategy must be 'norm' or 'qr'")
 
     prof = Profiler() if enable_profiling else None
     execution_start = time.perf_counter()
@@ -192,12 +246,12 @@ def maxvol_greedy(
         prof.add_time("quat_safe_pinv_total", time.perf_counter() - t0)
         return out
 
-    def pquat_inv_via_phi(A: np.ndarray) -> np.ndarray:
-        if prof is None:
-            return quat_inv_via_phi(A)
-        t0 = time.perf_counter()
-        out = quat_inv_via_phi(A)
-        prof.add_time("quat_inv_via_phi_total", time.perf_counter() - t0)
+    def pquat_inv_via_phi(A: np.ndarray, *, allow_pinv: bool = True) -> np.ndarray:
+        if prof is not None:
+            t0 = time.perf_counter()
+        out = quat_inv_via_phi(A, allow_pinv=allow_pinv)
+        if prof is not None:
+            prof.add_time("quat_inv_via_phi_total", time.perf_counter() - t0)
         return out
 
     def p_find_best_candidate(M: np.ndarray, forbidden_indices: List[int], axis: int) -> Tuple[int, int, float]:
@@ -227,8 +281,6 @@ def maxvol_greedy(
     if verbose:
         print("Start initialization")
 
-    row_indices, col_indices = list(range(k)), list(range(k))
-
     if init_strategy == "norm":
         # Initial J: top-k column norms
         if prof is not None:
@@ -247,30 +299,35 @@ def maxvol_greedy(
         row_indices = [t[0] for t in row_norms[:k]]
         if prof is not None:
             prof.add_time("scan_init_total", time.perf_counter() - t0)
-    
-    if init_strategy == "qr":
+    else:
         if prof is not None:
             t0 = time.perf_counter()
-        _, _, col_pivots = qr_qua_pivot(matrix, rank=k, compute_q=False)
-        _, _, row_pivots = qr_qua_pivot(matrix.T, rank=k, compute_q=False)
-
-        row_indices = list(map(int, row_pivots[:k]))
-        col_indices = list(map(int, col_pivots[:k]))
+        col_indices = _qr_indices(matrix, k)
+        row_indices = _qr_indices(matrix.T, k)
         if prof is not None:
             prof.add_time("qr_init_total", time.perf_counter() - t0)
+
+    if prof is not None:
+        t0 = time.perf_counter()
+    row_indices, col_indices, core_matrix, initialization = _check_initial_core(
+        matrix, k, row_indices, col_indices, init_strategy
+    )
+    if prof is not None:
+        prof.add_time("initial_core_check", time.perf_counter() - t0)
 
     if verbose:
         print(f"Initialized within {time.perf_counter() - execution_start}")
 
-    inverse_func = pquat_inv_via_phi
-    inverse_name_recomputations = "pquat_inv_via_phi"
+    first_inverse_start = time.perf_counter()
     if inverse_strategy == "pinv":
         inverse_func = psafe_pinv
         inverse_name_recomputations = "pinv_recomputations"
-
-    first_inverse_start = time.perf_counter()
-    core_matrix = matrix[np.ix_(row_indices, col_indices)].copy()
-    core_inv = inverse_func(core_matrix)
+        core_inv = psafe_pinv(core_matrix)
+    else:
+        inverse_func = pquat_inv_via_phi
+        inverse_name_recomputations = "pquat_inv_via_phi"
+        # A failed first inversion must not silently change the requested strategy.
+        core_inv = pquat_inv_via_phi(core_matrix, allow_pinv=False)
     first_inverse_duration = time.perf_counter() - first_inverse_start
 
     if verbose:
@@ -393,6 +450,7 @@ def maxvol_greedy(
             break
 
     info = {
+        "initialization": initialization,
         "row_swaps": row_swaps,
         "col_swaps": col_swaps,
         "iterations": row_swaps + col_swaps,
